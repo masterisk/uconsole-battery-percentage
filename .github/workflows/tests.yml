@@ -1,0 +1,14 @@
+name: Packaging tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install isolated rendering-test dependencies
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev xvfb
+      - name: Run packaging and native rendering tests
+        run: xvfb-run -a env BATTERY_RENDER_TEST=1 python3 -m unittest discover -s tests -v
+      - run: sh -n packaging/preinst packaging/postinst packaging/postrm

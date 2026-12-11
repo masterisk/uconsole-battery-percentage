@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+plugin=/usr/lib/aarch64-linux-gnu/wf-panel-pi/libbatt.so
+package=uconsole-battery-percentage
+case "$1" in
+  remove|purge|abort-install)
+    owner=$(dpkg-divert --listpackage "$plugin")
+    if [ "$owner" = "$package" ]; then
+      dpkg-divert --package "$package" --remove --rename --divert "$plugin.distrib" "$plugin"
+    fi
+    ;;
+esac
