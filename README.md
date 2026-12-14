@@ -2,17 +2,18 @@
 
 Display a live numeric percentage beside the existing **wf-panel-pi** battery icon. Charging symbols, battery colors, and tooltip remain available; text follows the GTK panel font and theme.
 
-This is a version-specific build of the Raspberry Pi `wfplug-batt` plugin, not a replacement desktop panel.
+This provides separate version-specific builds of the Raspberry Pi `wfplug-batt` plugin, not a replacement desktop panel.
 
-## Supported configuration
+## Supported configurations
 
-| Component | Required version |
-| --- | --- |
-| Architecture | ARM64 (`arm64`) |
-| wf-panel-pi | **1.13** |
-| wfplug-batt | **1.3** |
+| Build | wf-panel-pi | wfplug-batt | Release asset suffix |
+| --- | --- | --- | --- |
+| Current panel API | **1.43** | **1.13** | `+panel1.43_arm64.deb` |
+| Legacy panel API | **1.13** | **1.3** | `+panel1.13_arm64.deb` |
 
-Tested on a CM4 uConsole running Debian Trixie. The panel's battery widget must already work. Other panel versions, architectures, and desktop environments are unsupported by this release. **Do not downgrade your desktop to install this enhancement.**
+Both packages target ARM64 (`arm64`) Debian Trixie. The panel's battery widget must already work. Other version pairs, architectures, and desktop environments are unsupported. **Do not downgrade your desktop or bypass the check to install this enhancement.**
+
+If you see `Requires wf-panel-pi 1.13; found 1.43` and `Requires wfplug-batt 1.3; found 1.13`, you have the current pair but an old v0.1.0 checker/package. Update the checkout and use the v0.2.0 **panel1.43** asset. Removing the checks from the old package would not update its incompatible panel API.
 
 ## Install a release
 
@@ -24,17 +25,21 @@ cd uconsole-battery-percentage
 python3 check.py
 ```
 
-If the check passes, preview the package transaction using the actual download path:
+For an existing checkout, first run `git pull --ff-only`. The checker prints the exact matching release filename, or returns a nonzero exit status for an unsupported combination.
+
+Download that matching asset. From its download directory, preview the transaction. For the **1.43 / 1.13** pair:
 
 ```sh
-apt-get -s install /path/to/uconsole-battery-percentage_0.1.0_arm64.deb
+apt-get -s install ./uconsole-battery-percentage_0.2.0+panel1.43_arm64.deb
 ```
 
 Proceed only if the plan adds the enhancement without changing existing packages:
 
 ```sh
-sudo apt install /path/to/uconsole-battery-percentage_0.1.0_arm64.deb
+sudo apt install ./uconsole-battery-percentage_0.2.0+panel1.43_arm64.deb
 ```
+
+For **1.13 / 1.3**, use the `+panel1.13` filename instead. Each binary refuses the other target's versions. The checker validates the panel API/architecture; the package preview also checks library dependencies. Updating an existing enhancement should upgrade only `uconsole-battery-percentage`.
 
 Log out and back in to reload the panel. Installation does not restart your desktop automatically.
 
@@ -52,7 +57,7 @@ The exact panel/plugin dependencies prevent keeping this binary alongside an inc
 
 Build as your normal user on a supported ARM64 system. The build script checks compatibility, uses the installed panel headers, and never installs or upgrades packages.
 
-Required build tools/headers: `build-essential`, `meson`, `ninja-build`, `pkg-config`, `dpkg-dev`, `libgtkmm-3.0-dev`, `wf-panel-pi-dev` **1.13**, `libgtk-layer-shell-dev`, and `libglm-dev`.
+Required build tools/headers: `build-essential`, `meson`, `ninja-build`, `pkg-config`, `dpkg-dev`, `libgtkmm-3.0-dev`, `wf-panel-pi-dev` **matching your installed panel version**, `libgtk-layer-shell-dev`, and `libglm-dev`.
 
 **Preview any dependency installation before approving it.** Header packages can pull in newer runtime or panel packages, even with apt's `--no-upgrade` option. Use an isolated matching build environment if the proposed transaction changes your desktop. The runtime `.deb` does not require development packages.
 
@@ -60,13 +65,13 @@ Required build tools/headers: `build-essential`, `meson`, `ninja-build`, `pkg-co
 python3 build_deb.py
 ```
 
-The package is written to `dist/`. Native libraries are stripped and their runtime dependencies are generated with `dpkg-shlibdeps`.
+The build selects the matching source API automatically, uses separate build directories per target, and writes the version-labelled package to `dist/`. Native libraries are stripped and their runtime dependencies are generated with `dpkg-shlibdeps`.
 
-If development headers are already extracted locally rather than installed, point `CFLAGS` and `CXXFLAGS` at their include directory before the first build. The installed `wf-panel-pi-dev` headers must still match 1.13.
+If development headers are already extracted locally rather than installed, point `CFLAGS` and `CXXFLAGS` at their include directory before the first build. The installed `wf-panel-pi-dev` headers must still match the selected panel version.
 
 ## Future enhancement selector
 
-`enhancement.json` contains this component's identity, supported versions, package name, and install/remove actions. A future selector can call `python3 check.py --json`, show compatibility, and offer this component independently of [AIO Radio Controls](https://github.com/masterisk/uconsole-aio-controls).
+`enhancement.json` contains this component's identity, supported version-pair targets, per-target artifact names, and package name. A future selector can call `python3 check.py --json`, read its `target` and `artifact` fields, and offer this component independently of [AIO Radio Controls](https://github.com/masterisk/uconsole-aio-controls).
 
 The manifest is data; a selector should validate compatibility and preview package-manager changes before executing an install. There is no selector app in this repository yet.
 
@@ -82,4 +87,6 @@ On a GTK build host with an accessible display, also exercise the actual drawing
 BATTERY_RENDER_TEST=1 python3 -m unittest discover -s tests -v
 ```
 
-Sources are based on Raspberry Pi `pplug-batt` 1.3. The combined plugin includes GPL-2.0-or-later battery-monitor code and BSD-3-Clause Raspberry Pi code; all original file notices are retained. See [NOTICE.md](NOTICE.md), [LICENSE](LICENSE), and [COPYING.BSD](COPYING.BSD). Source and build instructions accompany binary releases.
+CI builds both exact pairs on native ARM64 in isolated Debian containers, checks the drawing function and panel-exported symbols, and installs/removes each generated package to verify restoration of the original plugin. These checks do not replace a hardware/desktop test on every uConsole image. The original legacy build was also tested on a CM4 uConsole.
+
+Sources are based on Raspberry Pi `pplug-batt` 1.3 (legacy) and 1.13 (current). The combined plugin includes GPL-2.0-or-later battery-monitor code and BSD-3-Clause Raspberry Pi code; all original file notices are retained. See [NOTICE.md](NOTICE.md), [LICENSE](LICENSE), and [COPYING.BSD](COPYING.BSD). Source and build instructions accompany binary releases.

@@ -10,21 +10,28 @@ def compatibility(runner=subprocess.run):
     manifest = json.loads((Path(__file__).parent / 'enhancement.json').read_text())
     issues = []
     found = {}
+    target = None
     try:
         arch = runner(['dpkg', '--print-architecture'], check=True, text=True, capture_output=True).stdout.strip()
         found['architecture'] = arch
         if arch != manifest['architecture']:
             issues.append(f"Requires {manifest['architecture']}; found {arch}")
-        for name, expected in manifest['requires'].items():
+        names = sorted({name for entry in manifest['targets'] for name in entry['requires']})
+        for name in names:
             result = runner(['dpkg-query', '-W', '-f=${db:Status-Status}:${Version}', name], text=True, capture_output=True)
             status, _, reported_version = result.stdout.strip().partition(':')
             version = reported_version if result.returncode == 0 and status == 'installed' else None
             found[name] = version
-            if version != expected:
-                issues.append(f"Requires {name} {expected}; found {version or 'not installed'}")
+        target = next((entry for entry in manifest['targets'] if all(found.get(name) == version for name, version in entry['requires'].items())), None)
+        if target is None:
+            installed = ', '.join(f'{name} {found.get(name) or "not installed"}' for name in names)
+            supported = '; '.join(', '.join(f'{name} {version}' for name, version in entry['requires'].items()) for entry in manifest['targets'])
+            issues.append(f'No matching build for {installed}. Supported combinations: {supported}. Do not downgrade your desktop or bypass this check.')
     except (OSError, subprocess.CalledProcessError) as error:
         issues.append(str(error))
-    return {'compatible': not issues, 'installed': found, 'issues': issues}
+    return {'compatible': not issues, 'installed': found, 'issues': issues,
+            'target': target['id'] if target else None,
+            'artifact': target['artifact'] if target else None}
 
 
 def main():
@@ -35,7 +42,7 @@ def main():
     if args.json:
         print(json.dumps(result, indent=2))
     elif result['compatible']:
-        print('Compatible: ARM64, wf-panel-pi 1.13, wfplug-batt 1.3.')
+        print(f"Compatible: use {result['artifact']}")
     else:
         print('Not compatible:\n' + '\n'.join(result['issues']))
     return 0 if result['compatible'] else 1

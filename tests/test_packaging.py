@@ -21,7 +21,7 @@ class MaintainerScriptTests(unittest.TestCase):
         tools = self.base / 'bin'
         tools.mkdir()
         query = tools / 'dpkg-query'
-        query.write_text('#!' + sys.executable + '\nimport os,sys\nprint("installed:" + (os.environ.get("TEST_PANEL", "1.13") if sys.argv[-1] == "wf-panel-pi" else "1.3"), end="")\n')
+        query.write_text('#!' + sys.executable + '\nimport os,sys\nprint("installed:" + (os.environ.get("TEST_PANEL", "1.13") if sys.argv[-1] == "wf-panel-pi" else os.environ.get("TEST_BATTERY", "1.3")), end="")\n')
         divert = tools / 'dpkg-divert'
         divert.write_text('#!' + sys.executable + '''
 import os,sys,json
@@ -46,9 +46,12 @@ else: raise SystemExit(3)
         query.chmod(0o755)
         divert.chmod(0o755)
         self.env = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ['PATH'], TEST_ROOT=str(self.base))
+        self.requirements = 'wf-panel-pi:1.13 wfplug-batt:1.3'
 
     def script(self, name, action, success=True):
-        result = subprocess.run(['sh', str(ROOT / 'packaging' / name), action], env=self.env, capture_output=True, text=True)
+        generated = self.base / name
+        generated.write_text((ROOT / 'packaging' / name).read_text().replace('@REQUIREMENTS@', self.requirements))
+        result = subprocess.run(['sh', str(generated), action], env=self.env, capture_output=True, text=True)
         self.assertEqual(result.returncode == 0, success, result.stderr)
         return result
 
@@ -83,9 +86,20 @@ else: raise SystemExit(3)
         self.assertEqual(self.plugin.read_text(), 'original')
         self.assertFalse((self.base / 'owner').exists())
 
+    def test_new_target_accepts_only_its_matching_pair(self):
+        self.requirements = 'wf-panel-pi:1.43 wfplug-batt:1.13'
+        self.env['TEST_PANEL'] = '1.43'
+        self.script('preinst', 'install', success=False)
+        self.assertFalse((self.base / 'owner').exists())
+        self.env['TEST_BATTERY'] = '1.13'
+        self.script('preinst', 'install')
+        self.assertEqual((self.base / 'libbatt.so.distrib').read_text(), 'original')
+
 
 class ManifestTests(unittest.TestCase):
     def test_artifact_and_compatibility_are_explicit(self):
         manifest = json.loads((ROOT / 'enhancement.json').read_text())
-        self.assertEqual(manifest['requires'], {'wf-panel-pi': '1.13', 'wfplug-batt': '1.3'})
+        self.assertEqual([target['requires'] for target in manifest['targets']],
+                         [{'wf-panel-pi': '1.13', 'wfplug-batt': '1.3'}, {'wf-panel-pi': '1.43', 'wfplug-batt': '1.13'}])
+        self.assertEqual(len({target['artifact'] for target in manifest['targets']}), 2)
         self.assertEqual(manifest['architecture'], 'arm64')

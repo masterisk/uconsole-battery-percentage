@@ -2,11 +2,14 @@
   "id": "battery-percentage",
   "name": "Battery percentage",
   "description": "Show numeric capacity beside the existing wf-panel-pi battery icon.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "package": "uconsole-battery-percentage",
   "architecture": "arm64",
-  "requires": {"wf-panel-pi": "1.13", "wfplug-batt": "1.3"},
+  "targets": [
+    {"id": "panel1.13", "api": "legacy", "requires": {"wf-panel-pi": "1.13", "wfplug-batt": "1.3"}, "artifact": "uconsole-battery-percentage_0.2.0+panel1.13_arm64.deb"},
+    {"id": "panel1.43", "api": "modern", "requires": {"wf-panel-pi": "1.43", "wfplug-batt": "1.13"}, "artifact": "uconsole-battery-percentage_0.2.0+panel1.43_arm64.deb"}
+  ],
   "restart": "desktop-panel",
-  "install": "sudo apt install ./uconsole-battery-percentage_0.1.0_arm64.deb",
+  "install": "Run check.py to identify the matching version-specific release asset.",
   "remove": "sudo apt remove uconsole-battery-percentage"
 }

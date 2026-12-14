@@ -1,0 +1,2 @@
+option('plugin_api', type: 'combo', choices: ['legacy', 'modern'], value: 'legacy',
+  description: 'Panel API; build_deb.py selects this from the installed version pair')

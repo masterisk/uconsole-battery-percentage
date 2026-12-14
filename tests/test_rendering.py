@@ -10,7 +10,13 @@ import unittest
 @unittest.skipUnless(os.environ.get('BATTERY_RENDER_TEST') == '1', 'Enable on a GTK build host with BATTERY_RENDER_TEST=1')
 class RenderingTests(unittest.TestCase):
     def test_percentage_fits_and_unknown_capacity_renders(self):
-        source = (Path(__file__).resolve().parents[1] / 'src/batt.c').read_text()
+        self.render('src/batt.c')
+
+    def test_new_plugin_percentage_fits_and_unknown_capacity_renders(self):
+        self.render('src/pplug-1.13/batt.c')
+
+    def render(self, path):
+        source = (Path(__file__).resolve().parents[1] / path).read_text()
         start = source.index('static void draw_icon (PtBattPlugin *pt, int lev, float r, float g, float b, int powered)\n{')
         end = source.index('/* Read the current charge state', start)
         function = source[start:end]
