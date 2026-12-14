@@ -8,10 +8,12 @@ case "$1:$2" in
 esac
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends ca-certificates curl gnupg
-curl --fail --retry 3 -L https://archive.raspberrypi.com/debian/raspberrypi.gpg.key -o /tmp/raspberrypi.key
-gpg --dearmor --output /usr/share/keyrings/raspberrypi-build.gpg /tmp/raspberrypi.key
-printf '%s\n' 'deb [signed-by=/usr/share/keyrings/raspberrypi-build.gpg] https://archive.raspberrypi.com/debian/ trixie main' > /etc/apt/sources.list.d/raspberrypi-build.list
+apt-get install -y --no-install-recommends ca-certificates curl
+# The standalone legacy public key has an obsolete SHA-1 binding. The official
+# archive-keyring package contains its refreshed binding; keep verification on.
+curl --fail --retry 3 -L 'https://archive.raspberrypi.com/debian/pool/main/r/raspberrypi-archive-keyring/raspberrypi-archive-keyring_2025.1+rpt1_all.deb' -o /tmp/raspberrypi-keyring.deb
+dpkg -i /tmp/raspberrypi-keyring.deb
+printf '%s\n' 'deb [signed-by=/usr/share/keyrings/raspberrypi-archive-keyring.gpg] https://archive.raspberrypi.com/debian/ trixie main' > /etc/apt/sources.list.d/raspberrypi-build.list
 apt-get update
 apt-get install -y --no-install-recommends build-essential meson ninja-build pkg-config dpkg-dev libgtkmm-3.0-dev libgtk-layer-shell-dev libglm-dev xvfb xauth fonts-dejavu-core
 mkdir -p /tmp/panel-packages
